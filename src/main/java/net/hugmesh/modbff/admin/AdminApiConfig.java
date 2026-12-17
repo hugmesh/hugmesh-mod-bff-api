@@ -3,6 +3,7 @@ package net.hugmesh.modbff.admin;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -49,8 +50,10 @@ public class AdminApiConfig {
     }
 
     @Bean
-    AdminSuspensionClient adminSuspensionClient(WebClient adminBffWebClient) {
-        return new AdminSuspensionClient(adminBffWebClient);
+    AdminSuspensionClient adminSuspensionClient(WebClient adminBffWebClient,
+                                                ObjectProvider<ModerationDelegate> delegate) {
+        ModerationDelegate d = delegate.getIfAvailable();
+        return d == null ? new AdminSuspensionClient(adminBffWebClient) : d.suspensionClient();
     }
 
     /**
@@ -60,8 +63,80 @@ public class AdminApiConfig {
      * {@code domain_lock} table via {@code /bff/admin/domain-lock/{role}/{user}}.
      */
     @Bean
-    AdminDomainLockClient adminDomainLockClient(WebClient adminBffWebClient) {
-        return new AdminDomainLockClient(adminBffWebClient);
+    AdminDomainLockClient adminDomainLockClient(WebClient adminBffWebClient,
+                                                ObjectProvider<ModerationDelegate> delegate) {
+        ModerationDelegate d = delegate.getIfAvailable();
+        return d == null ? new AdminDomainLockClient(adminBffWebClient) : d.domainLockClient();
+    }
+
+    /**
+     * The admin-bff connection for moderation-delegate calls; present only when enabled. It
+     * builds the two write clients on {@link AdminSuspensionClient#DELEGATE_BASE_PATH} and
+     * never hands its WebClient out.
+     */
+    public static final class ModerationDelegate {
+        private final WebClient webClient;
+
+        ModerationDelegate(WebClient webClient) {
+            this.webClient = webClient;
+        }
+
+        AdminSuspensionClient suspensionClient() {
+            return new AdminSuspensionClient(webClient, AdminSuspensionClient.DELEGATE_BASE_PATH);
+        }
+
+        AdminDomainLockClient domainLockClient() {
+            return new AdminDomainLockClient(webClient, AdminDomainLockClient.DELEGATE_BASE_PATH);
+        }
+    }
+
+    /**
+     * Moderation-delegate wiring (hugmesh-admin-bff-api#110, operator answer B). Off by default:
+     * the ban and domain-lock clients then keep forwarding the caller's bearer to
+     * {@code /bff/admin/**}, which admits only ADMIN/SUPERADMIN, so a pure moderator's write
+     * degrades with 403 (the bug). With {@code admin-bff.moderation-delegate.enabled=true} they
+     * call {@code /bff/internal/moderation-delegate/**} instead, as mod-bff's own
+     * {@code ROLE_MOD_DELEGATE} login, naming the moderator in a separate header (see
+     * {@link ModerationDelegateFilter}). Turn it on only once admin-bff serves that surface and
+     * the generator has seeded the role and this application's credentials. Enabled without a
+     * client secret, the service refuses to start rather than send token-less calls.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = "admin-bff.moderation-delegate.enabled", havingValue = "true")
+    static class ModerationDelegateConfig {
+
+        @Bean
+        ModDelegateTokenClient modDelegateTokenClient(
+                WebClient.Builder builder,
+                @Value("${admin-bff.moderation-delegate.casdoor-base:${casdoor.gateway-base:http://hugmesh-pki-gateway.hugmesh-pki.svc.cluster.local:8080}}")
+                String casdoorBase,
+                @Value("${admin-bff.moderation-delegate.client-id:app-mod-delegate}") String clientId,
+                @Value("${admin-bff.moderation-delegate.client-secret:}") String clientSecret) {
+            if (clientId == null || clientId.isBlank() || clientSecret == null || clientSecret.isBlank()) {
+                throw new IllegalStateException("admin-bff.moderation-delegate.enabled=true needs "
+                        + "admin-bff.moderation-delegate.client-id and client-secret");
+            }
+            return new ModDelegateTokenClient(builder.clone().baseUrl(casdoorBase).build(), clientId, clientSecret);
+        }
+
+        @Bean
+        ModerationDelegate moderationDelegate(
+                WebClient.Builder builder,
+                FederationHttpClientSsl mtls,
+                @Value("${admin-bff.base-url:http://hugmesh-admin-bff-api.hugmesh-backend.svc.cluster.local:8080}")
+                String baseUrl,
+                ModDelegateTokenClient serviceToken,
+                ObjectProvider<SessionExchangeService> sessionExchangeServiceProvider,
+                @Value("${app.bff-session.internal-token:}") String internalToken,
+                @Value("${app.bff-session.internal-token-header:X-Internal-Token}") String internalTokenHeader) {
+            HttpClient httpClient = mtls.customize(HttpClient.create());
+            return new ModerationDelegate(builder.clone()
+                    .baseUrl(baseUrl)
+                    .clientConnector(new ReactorClientHttpConnector(httpClient))
+                    .filter(ModerationDelegateFilter.of(serviceToken, sessionExchangeServiceProvider,
+                            internalTokenHeader, internalToken))
+                    .build());
+        }
     }
 
     /**
