@@ -45,6 +45,12 @@ import java.util.Map;
  * mod-bff's own service gate ({@code ModService}'s below-them guard) + the gateway
  * route rules. The WRITE is the only effect here.
  *
+ * <p><b>That bearer is refused for a pure moderator</b> (admin-bff admits only ADMIN/SUPERADMIN
+ * on {@code /bff/admin/**}, hugmesh-admin-bff-api#110). With
+ * {@code admin-bff.moderation-delegate.enabled=true} this client is built on
+ * {@link #DELEGATE_BASE_PATH} instead: mod-bff calls as its own {@code ROLE_MOD_DELEGATE} login
+ * and names the moderator in a verified header ({@link ModerationDelegateFilter}).
+ *
  * <p>Wrapped in {@code @CircuitBreaker(name="admin-bff")} (shared with the suspension
  * client): a stalled/erroring admin-bff trips the breaker and the fallback returns
  * {@link SuspensionOutcome#degraded} — NEVER a success — so the domain-lock endpoint
@@ -60,10 +66,26 @@ public class AdminDomainLockClient {
 
     private static final Logger log = LoggerFactory.getLogger(AdminDomainLockClient.class);
 
+    /** The admin surface the caller's own bearer goes to (the legacy path). */
+    public static final String ADMIN_BASE_PATH = "/bff/admin";
+    /** The moderation-delegate surface mod-bff's own machine login goes to (admin-bff#110). */
+    public static final String DELEGATE_BASE_PATH = "/bff/internal/moderation-delegate";
+
     private final WebClient http;
+    private final String basePath;
 
     public AdminDomainLockClient(final WebClient webClient) {
+        this(webClient, ADMIN_BASE_PATH);
+    }
+
+    /**
+     * @param basePath {@link #ADMIN_BASE_PATH} (forward the caller's bearer to the admin
+     *                 surface) or {@link #DELEGATE_BASE_PATH} (call admin-bff as mod-bff and name
+     *                 the moderator, see {@link ModerationDelegateFilter})
+     */
+    public AdminDomainLockClient(final WebClient webClient, String basePath) {
         this.http = webClient;
+        this.basePath = basePath;
     }
 
     /**
@@ -81,7 +103,7 @@ public class AdminDomainLockClient {
         Map<String, Object> body = new LinkedHashMap<>();
         if (reason != null) body.put("reason", reason);
         return http.post()
-                .uri("/bff/admin/domain-lock/{role}/{user}", role, user)
+                .uri(basePath + "/domain-lock/{role}/{user}", role, user)
                 .bodyValue(body)
                 .retrieve()
                 .toBodilessEntity()
@@ -93,7 +115,7 @@ public class AdminDomainLockClient {
     @CircuitBreaker(name = "admin-bff", fallbackMethod = "unlockFallback")
     public Mono<SuspensionOutcome> unlock(String role, String user) {
         return http.delete()
-                .uri("/bff/admin/domain-lock/{role}/{user}", role, user)
+                .uri(basePath + "/domain-lock/{role}/{user}", role, user)
                 .retrieve()
                 .toBodilessEntity()
                 .doOnSuccess(r -> log.info("[admin-bff] domain-lock CLEARED role={} user={}", role, user))

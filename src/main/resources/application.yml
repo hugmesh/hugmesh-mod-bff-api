@@ -45,6 +45,16 @@ federation-api:
 # caller's bearer forwarding as the federation WebClient.
 admin-bff:
   base-url: "${ADMIN_BFF_BASE_URL:http://hugmesh-admin-bff-api.hugmesh-backend.svc.cluster.local:8080}"
+  # Ban and domain-lock writes as mod-bff's OWN narrow machine login (ROLE_MOD_DELEGATE) on
+  # admin-bff's /bff/internal/moderation-delegate/**, naming the moderator in a verified
+  # header (hugmesh-admin-bff-api#110). OFF by default: the writes then go to /bff/admin/**
+  # with the moderator's own token, which admin-bff refuses for a pure MOD. Turn it on
+  # only once admin-bff serves the delegate surface and the generator has seeded the
+  # app-mod-delegate application; enabled without a secret, the service refuses to start.
+  moderation-delegate:
+    enabled: "${ADMIN_BFF_MODERATION_DELEGATE_ENABLED:false}"
+    client-id: "${ADMIN_BFF_MODERATION_DELEGATE_CLIENT_ID:app-mod-delegate}"
+    client-secret: "${ADMIN_BFF_MODERATION_DELEGATE_CLIENT_SECRET:}"
 
 # Casdoor role lookup for the non-privileged target guard (a MOD may not ban a
 # ROLE_ADMIN/ROLE_MOD). Reaches Casdoor THROUGH the hugmesh-pki gateway with HTTP
