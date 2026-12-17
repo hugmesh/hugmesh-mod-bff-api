@@ -69,23 +69,14 @@ public final class BearerForwardingFilter {
      */
     public static ExchangeFilterFunction forwardCallerToken(
             ObjectProvider<SessionExchangeService> exchangeServiceProvider) {
-        return (request, next) -> callerBearer(exchangeServiceProvider)
+        return (request, next) -> ReactiveSecurityContextHolder.getContext()
+                .map(ctx -> ctx.getAuthentication())
+                .flatMap(auth -> resolveBearer(auth, exchangeServiceProvider))
                 .map(token -> ClientRequest.from(request)
                         .headers(h -> h.set(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                         .build())
                 .defaultIfEmpty(request)
                 .flatMap(next::exchange);
-    }
-
-    /**
-     * The CURRENT caller's Casdoor bearer — verbatim for a JWT caller, via the best-effort
-     * custody exchange for a native-login caller — or empty when there is none. Never errors.
-     * Shared with {@code ModerationDelegateFilter}, which sends it as the acting moderator.
-     */
-    public static Mono<String> callerBearer(ObjectProvider<SessionExchangeService> exchangeServiceProvider) {
-        return ReactiveSecurityContextHolder.getContext()
-                .map(ctx -> ctx.getAuthentication())
-                .flatMap(auth -> resolveBearer(auth, exchangeServiceProvider));
     }
 
     /** Resolve the bearer to forward for the CURRENT caller, or complete empty (no
