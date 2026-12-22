@@ -62,4 +62,7 @@
     <include file="db/changelog/009-mod-action-db-generated-id.xml"/>
     <include file="db/changelog/010-mod-action-owncast.xml"/>
     <include file="db/changelog/011-mod-action-tube.xml"/>
+    <!-- 012: multi-brand cut-over re-stamp (hugmesh-generator#344). Inert until exactly one
+         brand is configured; see its header. -->
+    <include file="db/changelog/012-restamp-default-domain.xml"/>
 </databaseChangeLog>
