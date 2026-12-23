@@ -78,9 +78,9 @@ public class ModService {
     private final MatrixAdminClient matrix;
     private final MastodonAdminClient mastodon;
     private final OwncastModClient owncast;
-    /** tube moderation effector; {@code null} until an implementation is registered
-     *  (tube-bff-api has no moderation endpoint yet), in which case {@code tubeHide}
-     *  refuses to run. */
+    /** tube moderation effector ({@code HttpTubeModClient}, wired by {@code TubeApiConfig});
+     *  {@code null} only through the legacy constructors, in which case {@code tubeHide} and
+     *  {@code tubeLift} refuse to run. */
     private final TubeModClient tube;
     /** federation-api client for the Matrix instance-block approval trail (decisions
      *  84a-d); {@code null} only through the legacy 7-arg constructor. */
@@ -802,32 +802,70 @@ public class ModService {
 
     // ── TUBE moderation (TubeModClient effector + central ledger row) ──
     /**
-     * HIDE the target owner's tube content and record a {@code tube.hide} row in the
-     * central ledger. The caller must be a tube moderator ({@link Roles#isTubeMod}: MOD
-     * and TUBE), checked FIRST; then the punitive-action guards run ({@code guardNotSelf}
-     * &rarr; {@code guardSameTenant} &rarr; {@code guardNotPrivileged}), all BEFORE the
-     * effector call or ledger row. With no {@link TubeModClient} registered nothing runs
-     * and nothing is ledgered. The ledger row records the HONEST effector outcome
-     * ({@code ok} / {@code degraded:<reason>}); an effector error (e.g. no such content)
-     * writes no row.
+     * HOLD one tube video (hugmesh-tube-bff-api#9) and record a {@code tube.hide} row in the
+     * central ledger. Tube videos are owner-private, so a hide is a hold on one video: it is
+     * signed and served for no one, its owner included, until lifted. The video is named by
+     * its exact media path {@code /<domain>/<owner>/...}; the owner segment is the target the
+     * guards run on, and the ledger row's target is the path, so it names the video.
+     *
+     * <p>The caller must be a tube moderator ({@link Roles#isTubeMod}: MOD and TUBE), checked
+     * FIRST; then the punitive-action guards run ({@code guardNotSelf} &rarr;
+     * {@code guardSameTenant} &rarr; {@code guardNotPrivileged}) on the owner, all BEFORE the
+     * effector call or ledger row. With no {@link TubeModClient} registered nothing runs and
+     * nothing is ledgered. The ledger row records the HONEST effector outcome
+     * ({@code ok} / {@code degraded:<reason>}); an effector error writes no row.
      */
-    public Mono<TubeModResult> tubeHide(String target, String reason, Authentication auth) {
+    public Mono<TubeModResult> tubeHide(String path, String reason, Authentication auth) {
+        return tubeModerate(ModActionType.TUBE_HIDE, path, reason, true, auth);
+    }
+
+    /**
+     * LIFT the hold on one tube video and record a {@code tube.lift} row. REMEDIAL: only the
+     * cross-tenant guard runs on the owner (mirrors ban-vs-lift and owncast restore).
+     */
+    public Mono<TubeModResult> tubeLift(String path, String reason, Authentication auth) {
+        return tubeModerate(ModActionType.TUBE_LIFT, path, reason, false, auth);
+    }
+
+    private Mono<TubeModResult> tubeModerate(String action, String path, String reason,
+                                             boolean punitive, Authentication auth) {
         if (!Roles.isTubeMod(auth)) {
             return Mono.error(ApiException.forbidden("tube moderation requires ROLE_MOD and ROLE_TUBE"));
         }
         if (tube == null) {
             return Mono.error(new IllegalStateException("tube moderation is not configured"));
         }
+        String owner = tubeOwnerOf(path);
+        if (owner == null) {
+            return Mono.error(ApiException.badRequest("path must be /<domain>/<owner>/..."));
+        }
         String actor = actor(auth);
         String domain = domain(auth);
         boolean superadmin = Roles.isSuperadmin(auth);
-        return guardNotSelf(actor, target)
-                .then(Mono.defer(() -> guardSameTenant(target, domain, superadmin)))
-                .then(Mono.defer(() -> guardNotPrivileged(target, domain, superadmin)))
-                .then(Mono.defer(() -> tube.hide(target, reason)))
-                .flatMap(outcome -> audit.record(actor, ModActionType.TUBE_HIDE, "tube", target,
+        Mono<Void> guards = punitive
+                ? guardNotSelf(actor, owner)
+                        .then(Mono.defer(() -> guardSameTenant(owner, domain, superadmin)))
+                        .then(Mono.defer(() -> guardNotPrivileged(owner, domain, superadmin)))
+                : guardSameTenant(owner, domain, superadmin);
+        return guards
+                .then(Mono.defer(() -> ModActionType.TUBE_HIDE.equals(action)
+                        ? tube.hide(path, reason) : tube.lift(path, reason)))
+                .flatMap(outcome -> audit.record(actor, action, "tube", path,
                                 reason, outcome.result(), domain)
                         .map(recorded -> new TubeModResult(recorded, outcome)));
+    }
+
+    /** The owner segment of a {@code /<domain>/<owner>/...} media path, or {@code null}. The
+     *  full path shape (no {@code ..}, no {@code //}, allowed characters) is tube-bff's to
+     *  enforce; this reads only what the guards need. */
+    static String tubeOwnerOf(String path) {
+        if (path == null) return null;
+        String[] parts = path.split("/", 4);
+        if (parts.length < 4 || !parts[0].isEmpty() || parts[1].isEmpty() || parts[2].isEmpty()
+                || parts[3].isEmpty()) {
+            return null;
+        }
+        return parts[2];
     }
 
     private static String blockActionFor(String platform, boolean user) {
@@ -1082,12 +1120,26 @@ public class ModService {
         }
     }
 
-    /** The outcome of a tube hide + the persisted central-ledger row. Like the owncast
+    /** The outcome of a tube hold or lift + the persisted central-ledger row. Like the owncast
      *  effect it is SYNCHRONOUS: only an {@link BlockOutcome#isOk() ok} outcome is applied. */
     public record TubeModResult(ModAction action, BlockOutcome outcome) {
 
         public boolean applied() {
             return outcome.isOk();
+        }
+
+        /** The HTTP body the controller returns (200 applied, else 202 not-applied). */
+        public Map<String, Object> body() {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("state", applied() ? "applied" : "not-applied");
+            out.put("external", outcome.result());
+            out.put("action", action);
+            if (!applied()) {
+                out.put("note", "tube-bff moderation call did not land (" + outcome.result()
+                        + ") — the intent is recorded in the central mod_action ledger, but there is "
+                        + "NO reconcile loop on this surface: retry once tube-bff is healthy");
+            }
+            return out;
         }
     }
 }

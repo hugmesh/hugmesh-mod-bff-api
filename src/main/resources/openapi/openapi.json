@@ -159,6 +159,70 @@
         }
       }
     },
+    "/bff/mod/tube/media/lift" : {
+      "post" : {
+        "tags" : [ "Moderator" ],
+        "summary" : "Lift the hold on one tube video (200 applied or 202 not-applied; recorded in the central mod ledger).",
+        "operationId" : "tubeLiftMediaHold",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TubeModRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/mod/tube/media/hold" : {
+      "post" : {
+        "tags" : [ "Moderator" ],
+        "summary" : "Hold one tube video so no one can play it, its owner included (synchronous effector call → 200 applied or 202 not-applied; recorded in the central mod ledger).",
+        "operationId" : "tubeHoldMedia",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TubeModRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/mod/owncast/streams/{ownerSubject}/restore" : {
       "post" : {
         "tags" : [ "Moderator" ],
@@ -807,6 +871,23 @@
             "maxLength" : 200,
             "minLength" : 0,
             "type" : "string"
+          }
+        }
+      },
+      "TubeModRequest" : {
+        "required" : [ "path" ],
+        "type" : "object",
+        "properties" : {
+          "path" : {
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 1024,
+            "minLength" : 0,
+            "type" : "string",
+            "nullable" : true
           }
         }
       },

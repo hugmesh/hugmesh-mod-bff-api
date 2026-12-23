@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      Tube lift (hugmesh-tube-bff-api#9). tube.hide is now a hold on one video in tube-bff,
+      and a moderator lifts it with tube.lift. No new COLUMNS; this only WIDENS the action
+      CHECK last redefined in 011. Same portable DROP + re-ADD shape as 010/011; the rollback
+      restores the 011 CHECK.
+    -->
+
+    <changeSet id="013-mod-action-action-check-tube-lift" author="hugmesh">
+        <comment>Widen ck_mod_action_action with the tube.lift verb.</comment>
+        <sql>ALTER TABLE mod_action DROP CONSTRAINT ck_mod_action_action</sql>
+        <sql>
+            ALTER TABLE mod_action
+                ADD CONSTRAINT ck_mod_action_action
+                CHECK (action IN (
+                    'matrix.block-user', 'matrix.block-instance',
+                    'mastodon.block-user', 'mastodon.block-instance',
+                    'federation.refer', 'federation.recommend',
+                    'federation.finding-resolve',
+                    'access.suspend', 'access.restore',
+                    'domain.lock', 'domain.unlock',
+                    'wiki.grant', 'wiki.timeout', 'wiki.ban', 'wiki.restore',
+                    'owncast.hide', 'owncast.kill', 'owncast.restore',
+                    'tube.hide', 'tube.lift'))
+        </sql>
+        <rollback>
+            <sql>ALTER TABLE mod_action DROP CONSTRAINT ck_mod_action_action</sql>
+            <sql>
+                ALTER TABLE mod_action
+                    ADD CONSTRAINT ck_mod_action_action
+                    CHECK (action IN (
+                        'matrix.block-user', 'matrix.block-instance',
+                        'mastodon.block-user', 'mastodon.block-instance',
+                        'federation.refer', 'federation.recommend',
+                        'federation.finding-resolve',
+                        'access.suspend', 'access.restore',
+                        'domain.lock', 'domain.unlock',
+                        'wiki.grant', 'wiki.timeout', 'wiki.ban', 'wiki.restore',
+                        'owncast.hide', 'owncast.kill', 'owncast.restore',
+                        'tube.hide'))
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

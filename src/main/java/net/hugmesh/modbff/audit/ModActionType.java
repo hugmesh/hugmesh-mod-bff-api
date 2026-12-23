@@ -90,12 +90,15 @@ public final class ModActionType {
     public static final String OWNCAST_RESTORE         = "owncast.restore";
 
     /*
-     * TUBE moderation. The hide EFFECT will be owned by the SEPARATE hugmesh-tube-bff-api,
-     * which exposes no moderation endpoint yet; this verb makes the event first-class in
-     * this BFF's central ledger once a {@code TubeModClient} implementation is wired. The
-     * platform value is {@code tube} (a NON-homeserver platform, sibling of
+     * TUBE moderation. The EFFECT is owned by the SEPARATE hugmesh-tube-bff-api: a hold on
+     * one video ({@code /bff/tube/mod/media/{hold,lift}}, hugmesh-tube-bff-api#9), so the
+     * video is signed and served for no one, its owner included. These verbs make the event
+     * first-class in this BFF's central ledger; the row's target is the video's media path.
+     * The platform value is {@code tube} (a NON-homeserver platform, sibling of
      * {@code owncast} / {@code wiki}).
      */
-    /** A mod HIDES a target owner's tube content (the effector call is a TubeModClient). */
+    /** A mod HOLDS one tube video (the TubeModClient hold call). */
     public static final String TUBE_HIDE               = "tube.hide";
+    /** A mod LIFTS the hold on one tube video (the TubeModClient lift call). */
+    public static final String TUBE_LIFT               = "tube.lift";
 }

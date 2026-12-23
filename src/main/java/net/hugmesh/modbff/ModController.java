@@ -40,6 +40,7 @@ import net.hugmesh.modbff.web.BanRequest;
 import net.hugmesh.modbff.web.BlockRequest;
 import net.hugmesh.modbff.web.DomainLockRequest;
 import net.hugmesh.modbff.web.OwncastModRequest;
+import net.hugmesh.modbff.web.TubeModRequest;
 import net.hugmesh.modbff.web.RecommendRequest;
 
 import java.util.Map;
@@ -441,6 +442,49 @@ public class ModController {
 
     private static String reasonOf(OwncastModRequest body) {
         return body == null ? null : str(body.reason());
+    }
+
+    // ── TUBE moderation: a hold on one video (tube-bff effector + ledger row) ──
+    /**
+     * HOLD one tube video (hugmesh-tube-bff-api#9): tube-bff signs and serves it for no one,
+     * its owner included, until a moderator lifts it; a {@code tube.hide} row whose target
+     * is the video's path is recorded in the central ledger. Tube moderator (MOD and TUBE)
+     * or SUPERADMIN, re-checked in {@link ModService}; the self / cross-tenant / privileged
+     * guards run on the path's owner BEFORE any effect. Same outcome contract as owncast:
+     * {@code 200 {state:'applied'}}, or {@code 202 {state:'not-applied'}} when tube-bff did
+     * not answer (retry; there is no reconcile loop).
+     *
+     * <p>Body: {@code {path, reason?}}.
+     */
+    @Operation(operationId = "tubeHoldMedia",
+            summary = "Hold one tube video so no one can play it, its owner included "
+                    + "(synchronous effector call → 200 applied or 202 not-applied; recorded in "
+                    + "the central mod ledger).")
+    @PreAuthorize("hasAnyRole('MOD','SUPERADMIN')")
+    @PostMapping("/tube/media/hold")
+    public Mono<ResponseEntity<Map<String, Object>>> tubeHold(
+            @Valid @RequestBody TubeModRequest body, Authentication auth) {
+        return mod.tubeHide(str(body.path()), str(body.reason()), auth).map(ModController::tubeResponse);
+    }
+
+    /**
+     * LIFT the hold on one tube video; a {@code tube.lift} row is recorded. REMEDIAL: only
+     * the cross-tenant guard applies. A video with no hold is a real 404 from tube-bff.
+     */
+    @Operation(operationId = "tubeLiftMediaHold",
+            summary = "Lift the hold on one tube video (200 applied or 202 not-applied; "
+                    + "recorded in the central mod ledger).")
+    @PreAuthorize("hasAnyRole('MOD','SUPERADMIN')")
+    @PostMapping("/tube/media/lift")
+    public Mono<ResponseEntity<Map<String, Object>>> tubeLift(
+            @Valid @RequestBody TubeModRequest body, Authentication auth) {
+        return mod.tubeLift(str(body.path()), str(body.reason()), auth).map(ModController::tubeResponse);
+    }
+
+    private static ResponseEntity<Map<String, Object>> tubeResponse(ModService.TubeModResult result) {
+        return result.applied()
+                ? ResponseEntity.ok(result.body())
+                : ResponseEntity.status(HttpStatus.ACCEPTED).body(result.body());
     }
 
     // ── Federation modules (MOD-accessible manifest) ───────────────────
