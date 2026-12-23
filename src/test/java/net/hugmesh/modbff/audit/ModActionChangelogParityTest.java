@@ -87,4 +87,11 @@ class ModActionChangelogParityTest {
         assertThat(finalCheck("ck_mod_action_action", "action")).contains("tube.hide");
         assertThat(finalCheck("ck_mod_action_platform", "platform")).contains("tube");
     }
+
+    /** The lift of a tube hold (hugmesh-tube-bff-api#9) is in the final action CHECK too. */
+    @Test
+    void tubeLift_isInTheClosedVocabulary() throws Exception {
+        assertThat(ModActionType.TUBE_LIFT).isEqualTo("tube.lift");
+        assertThat(finalCheck("ck_mod_action_action", "action")).contains("tube.lift", "tube.hide");
+    }
 }

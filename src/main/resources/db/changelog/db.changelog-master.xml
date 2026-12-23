@@ -65,4 +65,6 @@
     <!-- 012: multi-brand cut-over re-stamp (hugmesh-generator#344). Inert until exactly one
          brand is configured; see its header. -->
     <include file="db/changelog/012-restamp-default-domain.xml"/>
+    <!-- 013: tube.lift verb (the tube.hide hold on one video is lifted; hugmesh-tube-bff-api#9). -->
+    <include file="db/changelog/013-mod-action-tube-lift.xml"/>
 </databaseChangeLog>
