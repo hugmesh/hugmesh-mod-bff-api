@@ -145,6 +145,11 @@ hugmesh:
 # design (Akkoma already-purged idempotency), which is exactly why this flag must only
 # ever be flipped against a REAL Akkoma. The pleroma-admin happy path (200) still needs
 # a real Akkoma to confirm.
+# The Discord bridge's admin API (hugmesh-discord-bridge). Blank base URL or a token under 24 characters means
+# "not set up": /bff/mod/discord-bridge/** answers 503. The token comes from a secret, never from this file.
+discord-bridge:
+  base-url: "${DISCORD_BRIDGE_BASE_URL:}"
+  admin-token: "${DISCORD_BRIDGE_ADMIN_TOKEN:}"
 external:
   matrix:
     base-url: "${MATRIX_BASE_URL:http://tuwunel.hugmesh-backend.svc.cluster.local:8008}"
