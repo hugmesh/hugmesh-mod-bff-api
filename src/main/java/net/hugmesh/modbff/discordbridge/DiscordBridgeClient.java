@@ -1,0 +1,57 @@
+package net.hugmesh.modbff.discordbridge;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.time.Duration;
+import java.util.Map;
+
+/**
+ * Thin client of the Discord bridge's admin API ({@code /admin/v1/servers}, {@code /admin/v1/links}). The bridge
+ * owns the rules (a duplicate link is a 409, a channel the bot cannot see is a 422, a pinned link cannot be
+ * removed), so its status and JSON body are relayed as they are.
+ */
+public class DiscordBridgeClient {
+
+    private static final Duration TIMEOUT = Duration.ofSeconds(15);
+
+    private final WebClient http;
+
+    DiscordBridgeClient(WebClient http) {
+        this.http = http;
+    }
+
+    public boolean configured() {
+        return http != null;
+    }
+
+    public Mono<ResponseEntity<String>> servers() {
+        return relay(http.get().uri("/admin/v1/servers"));
+    }
+
+    public Mono<ResponseEntity<String>> links() {
+        return relay(http.get().uri("/admin/v1/links"));
+    }
+
+    public Mono<ResponseEntity<String>> addLink(long discordChannelId, String matrixRoomId) {
+        return relay(http.post().uri("/admin/v1/links")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("discord_channel_id", discordChannelId, "matrix_room_id", matrixRoomId)));
+    }
+
+    public Mono<ResponseEntity<String>> removeLink(long discordChannelId) {
+        return relay(http.delete().uri("/admin/v1/links/{cid}", discordChannelId));
+    }
+
+    private static Mono<ResponseEntity<String>> relay(WebClient.RequestHeadersSpec<?> request) {
+        return request.exchangeToMono(r -> r.bodyToMono(String.class).defaultIfEmpty("{}")
+                        .map(body -> ResponseEntity.status(r.statusCode().is5xxServerError() ? HttpStatus.BAD_GATEWAY : r.statusCode())
+                                .contentType(MediaType.APPLICATION_JSON).body(body)))
+                .timeout(TIMEOUT)
+                .onErrorResume(e -> Mono.just(ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .contentType(MediaType.APPLICATION_JSON).body("{\"error\":\"the Discord bridge could not be reached\"}")));
+    }
+}

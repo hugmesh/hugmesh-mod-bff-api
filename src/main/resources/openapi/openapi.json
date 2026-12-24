@@ -542,6 +542,52 @@
         }
       }
     },
+    "/bff/mod/discord-bridge/links" : {
+      "get" : {
+        "tags" : [ "discord-bridge" ],
+        "summary" : "The channel-to-room links now in force.",
+        "operationId" : "links",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "discord-bridge" ],
+        "summary" : "Bridge one Discord channel to one Matrix room.",
+        "operationId" : "add",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddLink"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/mod/block" : {
       "post" : {
         "tags" : [ "Moderator" ],
@@ -808,6 +854,25 @@
         }
       }
     },
+    "/bff/mod/discord-bridge/servers" : {
+      "get" : {
+        "tags" : [ "discord-bridge" ],
+        "summary" : "The Discord servers the bridge bot has joined, with their text channels.",
+        "operationId" : "servers",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/mod/audit" : {
       "get" : {
         "tags" : [ "Moderator" ],
@@ -852,6 +917,34 @@
           },
           "500" : {
             "description" : "Unexpected server error"
+          }
+        }
+      }
+    },
+    "/bff/mod/discord-bridge/links/{channelId}" : {
+      "delete" : {
+        "tags" : [ "discord-bridge" ],
+        "summary" : "Stop bridging one Discord channel.",
+        "operationId" : "remove",
+        "parameters" : [ {
+          "name" : "channelId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
           }
         }
       }
@@ -980,6 +1073,23 @@
             "format" : "date-time"
           },
           "domain" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AddLink" : {
+        "required" : [ "discordChannelId", "matrixRoomId" ],
+        "type" : "object",
+        "properties" : {
+          "discordChannelId" : {
+            "minLength" : 1,
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          },
+          "matrixRoomId" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "pattern" : "^![^\\s]+$",
             "type" : "string"
           }
         }
