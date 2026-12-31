@@ -18,9 +18,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
@@ -120,5 +124,43 @@ class DiscordBridgeControllerTest {
     void aMeshWithoutTheBridgeAnswers503() {
         when(bridge.configured()).thenReturn(false);
         asMod().get().uri("/bff/mod/discord-bridge/links").exchange().expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    private WebTestClient as(String role) {
+        return web.mutateWith(mockJwt().jwt(j -> j.claim("preferred_username", "alice")).authorities(new SimpleGrantedAuthority(role)));
+    }
+
+    private static final String ROLE = "/bff/mod/discord-bridge/servers/1/people/8/roles/2";
+
+    @Test
+    void onlyAnAdministratorMayGivePower() {
+        when(bridge.setRole(anyLong(), anyLong(), anyLong(), anyBoolean(), anyString(), anyBoolean())).thenReturn(json(HttpStatus.OK, "{}"));
+        for (String role : new String[] {"ROLE_MOD", "ROLE_ADMIN", "ROLE_SUPERADMIN"}) {
+            as(role).put().uri(ROLE).contentType(MediaType.APPLICATION_JSON).bodyValue("{\"give\":true}").exchange().expectStatus().isOk();
+        }
+        verify(bridge, times(1)).setRole(1L, 8L, 2L, true, "alice", false);
+        verify(bridge, times(2)).setRole(1L, 8L, 2L, true, "alice", true);
+    }
+
+    @Test
+    void aBadRoleOrChannelChangeNeverReachesTheBridge() {
+        as("ROLE_MOD").put().uri(ROLE).contentType(MediaType.APPLICATION_JSON).bodyValue("{}").exchange().expectStatus().isBadRequest();
+        as("ROLE_USER").put().uri(ROLE).contentType(MediaType.APPLICATION_JSON).bodyValue("{\"give\":true}").exchange().expectStatus().isForbidden();
+        for (String bad : new String[] {"{\"name\":\" \"}", "{\"slowmode\":21601}", "{\"slowmode\":-1}"}) {
+            as("ROLE_MOD").put().uri("/bff/mod/discord-bridge/servers/1/channels/20").contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(bad).exchange().expectStatus().isBadRequest();
+        }
+        verify(bridge, never()).setRole(anyLong(), anyLong(), anyLong(), anyBoolean(), anyString(), anyBoolean());
+        verify(bridge, never()).setChannel(anyLong(), anyLong(), any(), any(), any(), anyString());
+    }
+
+    @Test
+    void aModeratorSeesThePeopleAndChangesAChannel() {
+        when(bridge.manage(1L)).thenReturn(json(HttpStatus.OK, "{\"people\":[]}"));
+        when(bridge.setChannel(1L, 20L, null, "Hi", 5, "alice")).thenReturn(json(HttpStatus.OK, "{}"));
+        as("ROLE_MOD").get().uri("/bff/mod/discord-bridge/servers/1/manage").exchange().expectStatus().isOk();
+        as("ROLE_USER").get().uri("/bff/mod/discord-bridge/servers/1/manage").exchange().expectStatus().isForbidden();
+        as("ROLE_MOD").put().uri("/bff/mod/discord-bridge/servers/1/channels/20").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"topic\":\"Hi\",\"slowmode\":5}").exchange().expectStatus().isOk();
     }
 }
