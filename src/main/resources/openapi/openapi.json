@@ -19,70 +19,6 @@
     "description" : "TEST/SEED-ONLY. Ships dark behind app.test-seed.enabled (default false). Files a real HELD system finding, owned by the calling MOD/ADMIN, through the SAME federation-api production write path the pre-publish edge-AI vision check uses — never a parallel write."
   } ],
   "paths" : {
-    "/bff/mod/discord-bridge/links/{channelId}" : {
-      "put" : {
-        "tags" : [ "discord-bridge" ],
-        "summary" : "Bridge a Discord channel to this Matrix room, in place of the room it had.",
-        "operationId" : "set",
-        "parameters" : [ {
-          "name" : "channelId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "pattern" : "^[0-9]{1,20}$",
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SetRoom"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete" : {
-        "tags" : [ "discord-bridge" ],
-        "summary" : "Stop bridging one Discord channel.",
-        "operationId" : "remove",
-        "parameters" : [ {
-          "name" : "channelId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "pattern" : "^[0-9]{1,20}$",
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/mod/domain-lock/{role}/{user}" : {
       "post" : {
         "tags" : [ "Moderator" ],
@@ -937,25 +873,6 @@
         }
       }
     },
-    "/bff/mod/discord-bridge/rooms" : {
-      "get" : {
-        "tags" : [ "discord-bridge" ],
-        "summary" : "The Matrix rooms a channel can be matched to: those the bridge bot is in and the public ones.",
-        "operationId" : "rooms",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/mod/audit" : {
       "get" : {
         "tags" : [ "Moderator" ],
@@ -1003,22 +920,38 @@
           }
         }
       }
+    },
+    "/bff/mod/discord-bridge/links/{channelId}" : {
+      "delete" : {
+        "tags" : [ "discord-bridge" ],
+        "summary" : "Stop bridging one Discord channel.",
+        "operationId" : "remove",
+        "parameters" : [ {
+          "name" : "channelId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
     "schemas" : {
-      "SetRoom" : {
-        "required" : [ "matrixRoomId" ],
-        "type" : "object",
-        "properties" : {
-          "matrixRoomId" : {
-            "maxLength" : 255,
-            "minLength" : 0,
-            "pattern" : "^![^\\s]+$",
-            "type" : "string"
-          }
-        }
-      },
       "DomainLockRequest" : {
         "type" : "object",
         "properties" : {

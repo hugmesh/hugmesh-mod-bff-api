@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,11 +45,6 @@ public class DiscordBridgeController {
             @NotBlank @Size(max = 255) @Pattern(regexp = "^![^\\s]+$", message = "matrixRoomId must be a room id such as !abc:example.org")
             String matrixRoomId) { }
 
-    /** The room a channel is bridged to from now on. */
-    public record SetRoom(
-            @NotBlank @Size(max = 255) @Pattern(regexp = "^![^\\s]+$", message = "matrixRoomId must be a room id such as !abc:example.org")
-            String matrixRoomId) { }
-
     @Operation(summary = "The Discord servers the bridge bot has joined, with their text channels.")
     @PreAuthorize("hasAnyRole('MOD','ADMIN')")
     @GetMapping(value = "/servers", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -65,27 +59,11 @@ public class DiscordBridgeController {
         return ready(() -> bridge.links());
     }
 
-    @Operation(summary = "The Matrix rooms a channel can be matched to: those the bridge bot is in and the public ones.")
-    @PreAuthorize("hasAnyRole('MOD','ADMIN')")
-    @GetMapping(value = "/rooms", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<String>> rooms() {
-        return ready(() -> bridge.rooms());
-    }
-
     @Operation(summary = "Bridge one Discord channel to one Matrix room.")
     @PreAuthorize("hasAnyRole('MOD','ADMIN')")
     @PostMapping(value = "/links", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public Mono<ResponseEntity<String>> add(@Valid @RequestBody AddLink body) {
         return ready(() -> bridge.addLink(Long.parseLong(body.discordChannelId()), body.matrixRoomId()));
-    }
-
-    @Operation(summary = "Bridge a Discord channel to this Matrix room, in place of the room it had.")
-    @PreAuthorize("hasAnyRole('MOD','ADMIN')")
-    @PutMapping(value = "/links/{channelId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<String>> set(
-            @PathVariable @Pattern(regexp = NUMERIC, message = "channelId must be a number") String channelId,
-            @Valid @RequestBody SetRoom body) {
-        return ready(() -> bridge.setLink(Long.parseLong(channelId), body.matrixRoomId()));
     }
 
     @Operation(summary = "Stop bridging one Discord channel.")

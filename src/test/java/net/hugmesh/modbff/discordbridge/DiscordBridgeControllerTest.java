@@ -89,27 +89,6 @@ class DiscordBridgeControllerTest {
     }
 
     @Test
-    void aModeratorSeesTheRoomsAndMovesAChannelToAnother() {
-        when(bridge.rooms()).thenReturn(json(HttpStatus.OK, "{\"rooms\":[]}"));
-        when(bridge.setLink(7L, "!room:example.org")).thenReturn(json(HttpStatus.OK, "{\"links\":[]}"));
-        asMod().get().uri("/bff/mod/discord-bridge/rooms").exchange().expectStatus().isOk().expectBody(String.class).isEqualTo("{\"rooms\":[]}");
-        asMod().put().uri("/bff/mod/discord-bridge/links/7").contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"matrixRoomId\":\"!room:example.org\"}").exchange().expectStatus().isOk();
-        asMod().put().uri("/bff/mod/discord-bridge/links/7").contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"matrixRoomId\":\"#alias:example.org\"}").exchange().expectStatus().isBadRequest();
-        verify(bridge, never()).setLink(7L, "#alias:example.org");
-    }
-
-    @Test
-    void aPlainUserSeesNoRoomsAndMovesNothing() {
-        WebTestClient plain = web.mutateWith(mockJwt().authorities(new SimpleGrantedAuthority("ROLE_USER")));
-        plain.get().uri("/bff/mod/discord-bridge/rooms").exchange().expectStatus().isForbidden();
-        plain.put().uri("/bff/mod/discord-bridge/links/7").contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"matrixRoomId\":\"!room:example.org\"}").exchange().expectStatus().isForbidden();
-        verify(bridge, never()).rooms();
-    }
-
-    @Test
     void removingALinkNeedsANumericChannelId() {
         when(bridge.removeLink(7L)).thenReturn(json(HttpStatus.OK, "{\"links\":[]}"));
         asMod().delete().uri("/bff/mod/discord-bridge/links/7").exchange().expectStatus().isOk();

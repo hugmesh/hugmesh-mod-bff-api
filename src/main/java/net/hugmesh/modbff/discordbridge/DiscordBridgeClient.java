@@ -42,18 +42,6 @@ public class DiscordBridgeClient {
                 .bodyValue(Map.of("discord_channel_id", discordChannelId, "matrix_room_id", matrixRoomId)));
     }
 
-    /** The Matrix rooms the bridge can see: those its bot is in and the public ones. */
-    public Mono<ResponseEntity<String>> rooms() {
-        return relay(http.get().uri("/admin/v1/rooms"));
-    }
-
-    /** Bridge the channel to this room, in place of the room it had. A refusal leaves the old bridge alone. */
-    public Mono<ResponseEntity<String>> setLink(long discordChannelId, String matrixRoomId) {
-        return relay(http.put().uri("/admin/v1/links/{cid}", discordChannelId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(Map.of("matrix_room_id", matrixRoomId)));
-    }
-
     public Mono<ResponseEntity<String>> removeLink(long discordChannelId) {
         return relay(http.delete().uri("/admin/v1/links/{cid}", discordChannelId));
     }
