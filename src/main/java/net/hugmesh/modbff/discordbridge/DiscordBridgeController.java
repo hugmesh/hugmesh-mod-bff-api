@@ -1,10 +1,5 @@
 package net.hugmesh.modbff.discordbridge;
 
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.security.core.GrantedAuthority;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -99,57 +94,6 @@ public class DiscordBridgeController {
     public Mono<ResponseEntity<String>> remove(
             @PathVariable @Pattern(regexp = NUMERIC, message = "channelId must be a number") String channelId) {
         return ready(() -> bridge.removeLink(Long.parseLong(channelId)));
-    }
-
-    /** Whether the person has the role from now on. */
-    public record SetRole(@NotNull Boolean give) { }
-
-    /** A channel's new settings; what is left out stays as it is. */
-    public record SetChannel(
-            @Size(min = 1, max = 100) @Pattern(regexp = "(?s).*\\S.*", message = "the name cannot be blank") String name,
-            @Size(max = 1024) String topic,
-            @Min(0) @Max(21600) Integer slowmode) { }
-
-    @Operation(summary = "A Discord server's people with their roles, its roles, and its channels' settings.")
-    @PreAuthorize("hasAnyRole('MOD','ADMIN')")
-    @GetMapping(value = "/servers/{serverId}/manage", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<String>> manage(
-            @PathVariable @Pattern(regexp = NUMERIC, message = "serverId must be a number") String serverId) {
-        return ready(() -> bridge.manage(Long.parseLong(serverId)));
-    }
-
-    @Operation(summary = "Give a person a Discord role or take it away. A role with power over others needs an administrator.")
-    @PreAuthorize("hasAnyRole('MOD','ADMIN')")
-    @PutMapping(value = "/servers/{serverId}/people/{userId}/roles/{roleId}", consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<String>> setRole(
-            @PathVariable @Pattern(regexp = NUMERIC, message = "serverId must be a number") String serverId,
-            @PathVariable @Pattern(regexp = NUMERIC, message = "userId must be a number") String userId,
-            @PathVariable @Pattern(regexp = NUMERIC, message = "roleId must be a number") String roleId,
-            @Valid @RequestBody SetRole body, JwtAuthenticationToken who) {
-        boolean admin = who.getAuthorities().stream().map(GrantedAuthority::getAuthority)
-                .anyMatch(a -> a.equals("ROLE_ADMIN") || a.equals("ROLE_SUPERADMIN"));
-        return ready(() -> bridge.setRole(Long.parseLong(serverId), Long.parseLong(userId), Long.parseLong(roleId),
-                body.give(), nameOf(who), admin));
-    }
-
-    @Operation(summary = "Change a Discord channel's name, topic or slow mode.")
-    @PreAuthorize("hasAnyRole('MOD','ADMIN')")
-    @PutMapping(value = "/servers/{serverId}/channels/{channelId}", consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<String>> setChannel(
-            @PathVariable @Pattern(regexp = NUMERIC, message = "serverId must be a number") String serverId,
-            @PathVariable @Pattern(regexp = NUMERIC, message = "channelId must be a number") String channelId,
-            @Valid @RequestBody SetChannel body, JwtAuthenticationToken who) {
-        return ready(() -> bridge.setChannel(Long.parseLong(serverId), Long.parseLong(channelId), body.name(), body.topic(),
-                body.slowmode(), nameOf(who)));
-    }
-
-    /** The name for Discord's audit log: the account name, or the account's id when the token has no name. */
-    private static String nameOf(JwtAuthenticationToken who) {
-        String name = who.getToken().getClaimAsString("preferred_username");
-        if (name == null || name.isBlank()) name = who.getToken().getClaimAsString("name");
-        return name == null || name.isBlank() ? who.getName() : name;
     }
 
     private Mono<ResponseEntity<String>> ready(java.util.function.Supplier<Mono<ResponseEntity<String>>> call) {
