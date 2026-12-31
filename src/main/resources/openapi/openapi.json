@@ -19,6 +19,106 @@
     "description" : "TEST/SEED-ONLY. Ships dark behind app.test-seed.enabled (default false). Files a real HELD system finding, owned by the calling MOD/ADMIN, through the SAME federation-api production write path the pre-publish edge-AI vision check uses — never a parallel write."
   } ],
   "paths" : {
+    "/bff/mod/discord-bridge/servers/{serverId}/people/{userId}/roles/{roleId}" : {
+      "put" : {
+        "tags" : [ "discord-bridge" ],
+        "summary" : "Give a person a Discord role or take it away. A role with power over others needs an administrator.",
+        "operationId" : "setRole",
+        "parameters" : [ {
+          "name" : "serverId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          }
+        }, {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          }
+        }, {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/mod/discord-bridge/servers/{serverId}/channels/{channelId}" : {
+      "put" : {
+        "tags" : [ "discord-bridge" ],
+        "summary" : "Change a Discord channel's name, topic or slow mode.",
+        "operationId" : "setChannel",
+        "parameters" : [ {
+          "name" : "serverId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          }
+        }, {
+          "name" : "channelId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetChannel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/mod/discord-bridge/links/{channelId}" : {
       "put" : {
         "tags" : [ "discord-bridge" ],
@@ -918,6 +1018,34 @@
         }
       }
     },
+    "/bff/mod/discord-bridge/servers/{serverId}/manage" : {
+      "get" : {
+        "tags" : [ "discord-bridge" ],
+        "summary" : "A Discord server's people with their roles, its roles, and its channels' settings.",
+        "operationId" : "manage",
+        "parameters" : [ {
+          "name" : "serverId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[0-9]{1,20}$",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/mod/discord-bridge/servers" : {
       "get" : {
         "tags" : [ "discord-bridge" ],
@@ -1007,6 +1135,37 @@
   },
   "components" : {
     "schemas" : {
+      "SetRole" : {
+        "required" : [ "give" ],
+        "type" : "object",
+        "properties" : {
+          "give" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SetChannel" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "maxLength" : 100,
+            "minLength" : 1,
+            "pattern" : "(?s).*\\S.*",
+            "type" : "string"
+          },
+          "topic" : {
+            "maxLength" : 1024,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "slowmode" : {
+            "maximum" : 21600,
+            "minimum" : 0,
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "SetRoom" : {
         "required" : [ "matrixRoomId" ],
         "type" : "object",
